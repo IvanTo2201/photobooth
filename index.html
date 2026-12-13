@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>校園活動相片亭 Photo Booth</title>
+  <link rel="stylesheet" href="styles.css" />
+  <script src="config.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">📸</div>
+        <div class="brand-title" id="appTitleText">校園活動相片亭 Photo Booth</div>
+        <span class="status-pill offline" id="cloudStatusPill">未連接雲端</span>
+      </div>
+      <div class="topbar-actions">
+        <button class="icon-btn" id="historyBtn" title="最近已拍相片">
+          🖼️ <span class="btn-text">記錄</span>
+        </button>
+        <button class="icon-btn" id="settingsBtn" title="系統設定">
+          ⚙️ <span class="btn-text">設定</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main Camera & Live Overlay Preview -->
+    <main class="stage-area">
+      <div class="stage-frame ratio-4-3" id="stageFrame">
+        <video id="cameraVideo" autoplay playsinline muted class="mirrored"></video>
+        <img id="overlayPreview" class="fit-bottom-left hidden" alt="相片圖案預覽" />
+
+        <div class="countdown-overlay" id="countdownOverlay">
+          <div class="countdown-number" id="countdownNumber">3</div>
+        </div>
+        <div class="flash-overlay" id="flashOverlay"></div>
+
+        <div class="camera-placeholder" id="cameraPlaceholder">
+          <div style="font-size: 3rem;">📷</div>
+          <h3 style="margin:0;">請允許使用 iPad 相機</h3>
+          <p id="cameraErrorMsg">點擊下方按鈕啟動前置鏡頭。若使用 Google Sites 嵌入而無法啟動鏡頭，請改為新分頁開啟此 GitHub Pages 網址。</p>
+          <button class="icon-btn primary" id="startCameraBtn">啟動相機</button>
+        </div>
+      </div>
+    </main>
+
+    <!-- Bottom Overlay Strip + Shutter Controls -->
+    <footer class="controls-dock">
+      <div class="overlay-strip" id="overlayStrip">
+        <!-- Populated dynamically by app.js -->
+      </div>
+
+      <div class="action-bar">
+        <div class="action-group">
+          <button class="seg-btn" id="timerToggleBtn" title="倒數計時">⏱️ 3 秒</button>
+          <button class="seg-btn" id="ratioToggleBtn" title="相片比例">📐 4:3</button>
+        </div>
+
+        <button class="shutter-btn" id="shutterBtn" title="拍照">
+          <div class="shutter-inner"></div>
+        </button>
+
+        <div class="action-group right">
+          <button class="seg-btn" id="mirrorToggleBtn" title="鏡像翻轉">🪞 鏡像</button>
+          <button class="seg-btn" id="cameraSwitchBtn" title="切換前後鏡頭">🔄 前/後鏡</button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Hidden Upload Input for Custom Overlay PNG -->
+  <input type="file" id="customOverlayInput" accept="image/png,image/svg+xml,image/webp" hidden />
+
+  <!-- Photo Review Modal -->
+  <div class="modal" id="reviewModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>✨ 相片預覽</h2>
+        <button class="icon-btn" id="closeReviewBtn">✕</button>
+      </div>
+      <div class="review-image-wrap">
+        <img id="capturedImagePreview" alt="拍攝結果" />
+      </div>
+      <div class="modal-actions">
+        <button class="icon-btn" id="retakeBtn">↩️ 重拍</button>
+        <button class="icon-btn" id="localSaveBtn">💾 本機儲存</button>
+        <button class="icon-btn primary" id="uploadQrBtn">☁️ 上載並生成 QR Code</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- QR Code Modal -->
+  <div class="modal" id="qrModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>📱 掃描 QR Code 下載相片</h2>
+        <button class="icon-btn" id="closeQrBtn">✕</button>
+      </div>
+      <div class="qr-card-body">
+        <p style="margin:0; color: var(--text-muted); font-size:0.95rem;">
+          請使用手機相機掃描下方 QR Code，即可開啟及儲存專屬相片！
+        </p>
+        <div class="qr-box" id="qrContainer"></div>
+        <div class="qr-url-row">
+          <input type="text" id="qrUrlInput" readonly />
+          <button class="seg-btn" id="copyQrUrlBtn">複製連結</button>
+          <a class="seg-btn" id="openQrUrlLink" target="_blank" rel="noopener" style="display:inline-flex;align-items:center;text-decoration:none;">開啟</a>
+        </div>
+        <div class="modal-actions" style="width:100%;">
+          <button class="icon-btn success" id="doneNextBtn" style="flex:1;">✅ 完成，拍攝下一位</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- History Modal -->
+  <div class="modal" id="historyModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>🖼️ 本次活動已拍相片</h2>
+        <button class="icon-btn" id="closeHistoryBtn">✕</button>
+      </div>
+      <p style="margin:0; color:var(--text-muted); font-size:0.88rem;">
+        點擊任意相片可重新開啟其下載 QR Code（僅保留於本次瀏覽器工作階段）。
+      </p>
+      <div class="history-grid" id="historyGrid"></div>
+    </div>
+  </div>
+
+  <!-- Settings Modal -->
+  <div class="modal" id="settingsModal">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2>⚙️ 系統設定</h2>
+        <button class="icon-btn" id="closeSettingsBtn">✕</button>
+      </div>
+      <div class="form-grid">
+        <div class="field">
+          <label for="settingTitle">活動名稱</label>
+          <input type="text" id="settingTitle" placeholder="例如：2026 校園開放日相片亭" />
+        </div>
+
+        <div class="field">
+          <label for="settingGasUrl">Google Apps Script Web App 網址（用於上載至 Google 相簿資料夾）</label>
+          <input type="url" id="settingGasUrl" placeholder="https://script.google.com/macros/s/.../exec" />
+          <small>按照 README 步驟部署 <code>Code.gs</code> 後貼上 <code>/exec</code> 網址；亦可直接寫在 <code>config.js</code> 中。</small>
+        </div>
+
+        <div class="field">
+          <label for="settingSecret">上載驗證密碼（選填，須與 Code.gs 一致）</label>
+          <input type="password" id="settingSecret" placeholder="留空表示不啟用密碼" />
+        </div>
+
+        <div class="field">
+          <label for="settingOverlayFit">圖案縮放對齊方式</label>
+          <select id="settingOverlayFit">
+            <option value="bottom-left">從左下角對齊（保持圖案原本比例，適合非 4:3 圖案）</option>
+            <option value="cover-bottom-left">從左下角對齊並填滿相框（裁切多餘邊緣）</option>
+            <option value="contain">置中顯示（保持圖案原本比例）</option>
+            <option value="fill">自動拉齊至整個相框（會拉伸變形）</option>
+            <option value="cover">置中填滿並裁切多餘邊緣</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="settingQrMode">QR Code 連結格式</label>
+          <select id="settingQrMode">
+            <option value="download_page">專用下載頁 download.html（推薦：支援 iPhone 長按存相）</option>
+            <option value="drive_direct">Google Drive 直接下載網址</option>
+            <option value="drive_view">Google Drive 預覽頁</option>
+          </select>
+        </div>
+
+        <div class="toggle-row">
+          <div>
+            <div style="font-weight:600; font-size:0.92rem;">自動上載模式（無人值守 Kiosk）</div>
+            <small style="color:var(--text-muted);">拍完倒數後自動上載並直接彈出 QR Code</small>
+          </div>
+          <input type="checkbox" id="settingAutoUpload" />
+        </div>
+
+        <div class="toggle-row">
+          <div>
+            <div style="font-weight:600; font-size:0.92rem;">輸出相片保持鏡像（與前鏡頭預覽一致）</div>
+            <small style="color:var(--text-muted);">前方裝飾圖案及文字永遠保持正向，不會左右反轉</small>
+          </div>
+          <input type="checkbox" id="settingMirrorOutput" checked />
+        </div>
+      </div>
+
+      <div class="modal-actions">
+        <button class="icon-btn danger" id="resetSettingsBtn">重設設定</button>
+        <button class="icon-btn primary" id="saveSettingsBtn">💾 儲存設定</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+  <canvas id="captureCanvas" hidden></canvas>
+
+  <script src="app.js"></script>
+</body>
+</html>

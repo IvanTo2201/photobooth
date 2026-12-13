@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>下載你的活動相片</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #131c31;
+      --border: rgba(255, 255, 255, 0.14);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --success: #10b981;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background: radial-gradient(circle at top, #1e293b 0%, var(--bg) 65%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang HK", "Noto Sans TC", sans-serif;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 480px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 24px;
+      padding: 22px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      text-align: center;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.25rem;
+    }
+    .subtitle {
+      margin: 0;
+      color: var(--muted);
+      font-size: 0.9rem;
+      line-height: 1.5;
+    }
+    .photo-box {
+      width: 100%;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #000;
+      border: 1px solid var(--border);
+      min-height: 220px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .photo-box img {
+      display: block;
+      width: 100%;
+      height: auto;
+      max-height: 62dvh;
+      object-fit: contain;
+      -webkit-touch-callout: default;
+    }
+    .tip {
+      background: rgba(59, 130, 246, 0.14);
+      border: 1px solid rgba(59, 130, 246, 0.32);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 0.85rem;
+      color: #bfdbfe;
+      line-height: 1.45;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      height: 50px;
+      border-radius: 14px;
+      border: none;
+      font-size: 1rem;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      color: #fff;
+      background: var(--primary);
+    }
+    .btn.secondary {
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid var(--border);
+      color: var(--text);
+      height: 44px;
+      font-size: 0.92rem;
+    }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <h1 id="pageTitle">📸 你的活動相片</h1>
+    <p class="subtitle" id="statusText">正在載入相片...</p>
+
+    <div class="photo-box">
+      <img id="photoImg" alt="活動相片" />
+    </div>
+
+    <div class="tip">
+      📱 <strong>iPhone / iPad 用戶：</strong>長按上方相片 → 點選「儲存到『相片』」即可直接存入相簿！
+    </div>
+
+    <a id="downloadBtn" class="btn" href="#" target="_blank" rel="noopener">⬇️ 下載原圖檔案</a>
+    <a id="viewDriveBtn" class="btn secondary" href="#" target="_blank" rel="noopener">在 Google Drive 開啟</a>
+  </main>
+
+  <script>
+    (function () {
+      const params = new URLSearchParams(window.location.search);
+      const fileId = params.get("id");
+      const title = params.get("title");
+      if (title) {
+        document.getElementById("pageTitle").textContent = title;
+        document.title = title + " - 相片下載";
+      }
+
+      const photoImg = document.getElementById("photoImg");
+      const statusText = document.getElementById("statusText");
+      const downloadBtn = document.getElementById("downloadBtn");
+      const viewDriveBtn = document.getElementById("viewDriveBtn");
+
+      if (!fileId) {
+        statusText.textContent = "缺少相片編號（id），請重新掃描 QR Code。";
+        downloadBtn.style.display = "none";
+        viewDriveBtn.style.display = "none";
+        return;
+      }
+
+      const lh3Url = "https://lh3.googleusercontent.com/d/" + encodeURIComponent(fileId);
+      const thumbFallback = "https://drive.google.com/thumbnail?id=" + encodeURIComponent(fileId) + "&sz=w2000";
+      const directDownloadUrl = "https://drive.google.com/uc?export=download&id=" + encodeURIComponent(fileId);
+      const driveViewUrl = "https://drive.google.com/file/d/" + encodeURIComponent(fileId) + "/view";
+
+      downloadBtn.href = directDownloadUrl;
+      viewDriveBtn.href = driveViewUrl;
+
+      let triedFallback = false;
+      photoImg.onload = () => {
+        statusText.textContent = "相片已準備好！可長按儲存或點擊下方下載。";
+      };
+      photoImg.onerror = () => {
+        if (!triedFallback) {
+          triedFallback = true;
+          photoImg.src = thumbFallback;
+        } else {
+          statusText.textContent = "無法直接預覽縮圖，請點擊下方按鈕在 Google Drive 下載。";
+        }
+      };
+      photoImg.src = lh3Url;
+    })();
+  </script>
+</body>
+</html>
