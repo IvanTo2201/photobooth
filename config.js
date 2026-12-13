@@ -28,28 +28,13 @@ window.PHOTOBOOTH_CONFIG = {
   // "drive_view"    -> 連至 Google Drive 預覽頁
   qrLinkMode: "download_page",
 
-  // 預設圖案清單（建議使用透明背景 PNG，解析度 1600x1200 或 1200x1600）
-  // 你可以將自己的 PNG 檔案放入 overlays/ 資料夾，並在下方加入項目
+  // 預設圖案清單（建議使用透明背景 PNG / WebP）
+  // 如需新增或更換圖案，請將檔案放入 overlays/ 資料夾並更新下方清單
   overlays: [
     {
-      id: "none",
-      name: "無圖案 (原圖)",
-      src: ""
-    },
-    {
-      id: "frame-celebration",
-      name: "活動慶典相框",
-      src: "overlays/frame-celebration.svg"
-    },
-    {
-      id: "frame-science",
-      name: "科學實驗室",
-      src: "overlays/frame-science.svg"
-    },
-    {
-      id: "frame-polaroid",
-      name: "簡約校園拍立得",
-      src: "overlays/frame-polaroid.svg"
+      id: "school-overlay-1",
+      name: "校園活動圖案",
+      src: "overlays/Gemini_Generated_Image_istkmgistkmgistk.webp"
     }
   ]
 };

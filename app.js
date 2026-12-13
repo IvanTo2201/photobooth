@@ -19,7 +19,7 @@
     gasWebAppUrl: defaultConfig.gasWebAppUrl || "",
     uploadSecret: defaultConfig.uploadSecret || "",
     appTitle: defaultConfig.appTitle || "校園活動相片亭 Photo Booth",
-    selectedOverlayId: "frame-celebration",
+    selectedOverlayId: (defaultConfig.overlays && defaultConfig.overlays[0] && defaultConfig.overlays[0].id) || "",
     customOverlays: [],
     stream: null,
     isCountingDown: false,
