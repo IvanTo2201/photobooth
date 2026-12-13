@@ -19,6 +19,9 @@ window.PHOTOBOOTH_CONFIG = {
   // "fill"              -> 強制拉齊至整個相框（僅適合與相片同比例的圖案）
   overlayFit: "bottom-left",
 
+  // 是否在拍照後自動上載並彈出 QR Code（預設開啟）
+  autoUpload: true,
+
   // 上載後 QR Code 連結模式：
   // "download_page" -> 連至本專案的 download.html（最適合手機掃描後顯示圖片＋長按存相）
   // "drive_direct"  -> 直接連至 Google Drive 下載網址

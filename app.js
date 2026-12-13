@@ -8,13 +8,13 @@
 
   // State
   const state = {
+    mode: "setup", // "setup" | "booth"
     facingMode: "user", // "user" (iPad front) | "environment" (rear)
-    mirrorPreview: true,
     mirrorOutput: true,
     countdownSec: 3, // 0, 3, 5
     ratio: "4:3", // "4:3", "3:4", "1:1", "16:9"
-    overlayFit: defaultConfig.overlayFit || "bottom-left", // "bottom-left", "cover-bottom-left", "contain", "fill", "cover"
-    autoUpload: false,
+    overlayFit: defaultConfig.overlayFit || "bottom-left",
+    autoUpload: typeof defaultConfig.autoUpload === "boolean" ? defaultConfig.autoUpload : true,
     qrLinkMode: defaultConfig.qrLinkMode || "download_page",
     gasWebAppUrl: defaultConfig.gasWebAppUrl || "",
     uploadSecret: defaultConfig.uploadSecret || "",
@@ -30,8 +30,29 @@
 
   // DOM refs
   const el = {
-    appTitleText: document.getElementById("appTitleText"),
+    setupHeading: document.getElementById("setupHeading"),
     cloudStatusPill: document.getElementById("cloudStatusPill"),
+    setupHistoryBtn: document.getElementById("setupHistoryBtn"),
+    boothHistoryBtn: document.getElementById("boothHistoryBtn"),
+    backToSetupBtn: document.getElementById("backToSetupBtn"),
+    enterBoothBtn: document.getElementById("enterBoothBtn"),
+    resetSettingsBtn: document.getElementById("resetSettingsBtn"),
+    // Setup inputs
+    overlayStrip: document.getElementById("overlayStrip"),
+    customOverlayInput: document.getElementById("customOverlayInput"),
+    settingTitle: document.getElementById("settingTitle"),
+    settingGasUrl: document.getElementById("settingGasUrl"),
+    settingSecret: document.getElementById("settingSecret"),
+    settingOverlayFit: document.getElementById("settingOverlayFit"),
+    settingRatio: document.getElementById("settingRatio"),
+    settingFacingMode: document.getElementById("settingFacingMode"),
+    settingCountdown: document.getElementById("settingCountdown"),
+    settingQrMode: document.getElementById("settingQrMode"),
+    settingAutoUpload: document.getElementById("settingAutoUpload"),
+    settingMirrorOutput: document.getElementById("settingMirrorOutput"),
+    // Booth stage
+    boothScreen: document.getElementById("boothScreen"),
+    setupScreen: document.getElementById("setupScreen"),
     stageFrame: document.getElementById("stageFrame"),
     video: document.getElementById("cameraVideo"),
     overlayPreview: document.getElementById("overlayPreview"),
@@ -41,47 +62,32 @@
     cameraPlaceholder: document.getElementById("cameraPlaceholder"),
     cameraErrorMsg: document.getElementById("cameraErrorMsg"),
     startCameraBtn: document.getElementById("startCameraBtn"),
-    overlayStrip: document.getElementById("overlayStrip"),
-    customOverlayInput: document.getElementById("customOverlayInput"),
-    timerToggleBtn: document.getElementById("timerToggleBtn"),
-    ratioToggleBtn: document.getElementById("ratioToggleBtn"),
-    mirrorToggleBtn: document.getElementById("mirrorToggleBtn"),
-    cameraSwitchBtn: document.getElementById("cameraSwitchBtn"),
     shutterBtn: document.getElementById("shutterBtn"),
     captureCanvas: document.getElementById("captureCanvas"),
-    // Review modal
+    // Review / Upload status modal
     reviewModal: document.getElementById("reviewModal"),
+    reviewModalTitle: document.getElementById("reviewModalTitle"),
     closeReviewBtn: document.getElementById("closeReviewBtn"),
     capturedImagePreview: document.getElementById("capturedImagePreview"),
+    uploadStatusBox: document.getElementById("uploadStatusBox"),
+    uploadStatusText: document.getElementById("uploadStatusText"),
+    reviewModalActions: document.getElementById("reviewModalActions"),
     retakeBtn: document.getElementById("retakeBtn"),
     localSaveBtn: document.getElementById("localSaveBtn"),
     uploadQrBtn: document.getElementById("uploadQrBtn"),
     // QR modal
     qrModal: document.getElementById("qrModal"),
     closeQrBtn: document.getElementById("closeQrBtn"),
+    qrPhotoThumb: document.getElementById("qrPhotoThumb"),
     qrContainer: document.getElementById("qrContainer"),
     qrUrlInput: document.getElementById("qrUrlInput"),
     copyQrUrlBtn: document.getElementById("copyQrUrlBtn"),
     openQrUrlLink: document.getElementById("openQrUrlLink"),
     doneNextBtn: document.getElementById("doneNextBtn"),
     // History modal
-    historyBtn: document.getElementById("historyBtn"),
     historyModal: document.getElementById("historyModal"),
     closeHistoryBtn: document.getElementById("closeHistoryBtn"),
     historyGrid: document.getElementById("historyGrid"),
-    // Settings modal
-    settingsBtn: document.getElementById("settingsBtn"),
-    settingsModal: document.getElementById("settingsModal"),
-    closeSettingsBtn: document.getElementById("closeSettingsBtn"),
-    settingTitle: document.getElementById("settingTitle"),
-    settingGasUrl: document.getElementById("settingGasUrl"),
-    settingSecret: document.getElementById("settingSecret"),
-    settingOverlayFit: document.getElementById("settingOverlayFit"),
-    settingQrMode: document.getElementById("settingQrMode"),
-    settingAutoUpload: document.getElementById("settingAutoUpload"),
-    settingMirrorOutput: document.getElementById("settingMirrorOutput"),
-    saveSettingsBtn: document.getElementById("saveSettingsBtn"),
-    resetSettingsBtn: document.getElementById("resetSettingsBtn"),
     toast: document.getElementById("toast")
   };
 
@@ -93,7 +99,6 @@
     toastTimer = setTimeout(() => el.toast.classList.remove("show"), 2600);
   }
 
-  // Synthesize lightweight countdown / shutter beep with Web Audio API
   let audioCtx = null;
   function playTone(freq, duration = 0.08, type = "sine") {
     try {
@@ -116,7 +121,6 @@
     }
   }
 
-  // Load persisted settings & custom overlays
   function loadPersistedState() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY_SETTINGS) || "null");
@@ -130,6 +134,8 @@
         if (typeof saved.mirrorOutput === "boolean") state.mirrorOutput = saved.mirrorOutput;
         if (saved.ratio) state.ratio = saved.ratio;
         if (typeof saved.countdownSec === "number") state.countdownSec = saved.countdownSec;
+        if (saved.facingMode) state.facingMode = saved.facingMode;
+        if (saved.selectedOverlayId) state.selectedOverlayId = saved.selectedOverlayId;
       }
       const savedOverlays = JSON.parse(localStorage.getItem(STORAGE_KEY_CUSTOM_OVERLAYS) || "[]");
       if (Array.isArray(savedOverlays)) {
@@ -152,13 +158,43 @@
         autoUpload: state.autoUpload,
         mirrorOutput: state.mirrorOutput,
         ratio: state.ratio,
-        countdownSec: state.countdownSec
+        countdownSec: state.countdownSec,
+        facingMode: state.facingMode,
+        selectedOverlayId: state.selectedOverlayId
       })
     );
   }
 
+  function populateSetupForm() {
+    el.settingTitle.value = state.appTitle;
+    el.settingGasUrl.value = state.gasWebAppUrl;
+    el.settingSecret.value = state.uploadSecret;
+    el.settingOverlayFit.value = state.overlayFit;
+    el.settingRatio.value = state.ratio;
+    el.settingFacingMode.value = state.facingMode;
+    el.settingCountdown.value = String(state.countdownSec);
+    el.settingQrMode.value = state.qrLinkMode;
+    el.settingAutoUpload.checked = state.autoUpload;
+    el.settingMirrorOutput.checked = state.mirrorOutput;
+  }
+
+  function readSetupFormIntoState() {
+    state.appTitle = el.settingTitle.value.trim() || "校園活動相片亭 Photo Booth";
+    state.gasWebAppUrl = el.settingGasUrl.value.trim();
+    state.uploadSecret = el.settingSecret.value;
+    state.overlayFit = el.settingOverlayFit.value;
+    state.ratio = el.settingRatio.value;
+    state.facingMode = el.settingFacingMode.value;
+    state.countdownSec = Number(el.settingCountdown.value);
+    state.qrLinkMode = el.settingQrMode.value;
+    state.autoUpload = el.settingAutoUpload.checked;
+    state.mirrorOutput = el.settingMirrorOutput.checked;
+  }
+
   function getAllOverlays() {
-    const builtIn = Array.isArray(defaultConfig.overlays) ? defaultConfig.overlays : [{ id: "none", name: "無圖案", src: "" }];
+    const builtIn = Array.isArray(defaultConfig.overlays)
+      ? defaultConfig.overlays
+      : [{ id: "none", name: "無圖案", src: "" }];
     return [...builtIn, ...state.customOverlays];
   }
 
@@ -168,11 +204,11 @@
   }
 
   function syncUI() {
-    el.appTitleText.textContent = state.appTitle;
+    el.setupHeading.textContent = state.appTitle;
     document.title = state.appTitle;
 
     const hasCloud = Boolean(state.gasWebAppUrl && state.gasWebAppUrl.trim().startsWith("https://"));
-    el.cloudStatusPill.textContent = hasCloud ? "已連接 Google 雲端" : "離線本機模式";
+    el.cloudStatusPill.textContent = hasCloud ? "已連接 Google 雲端" : "未填雲端網址（僅本機模式）";
     el.cloudStatusPill.classList.toggle("offline", !hasCloud);
 
     // Stage ratio class
@@ -185,13 +221,9 @@
     }[state.ratio] || "ratio-4-3";
     el.stageFrame.classList.add(ratioClass);
 
-    el.ratioToggleBtn.textContent = `📐 ${state.ratio}`;
-    el.timerToggleBtn.textContent = state.countdownSec === 0 ? "⏱️ 即時" : `⏱️ ${state.countdownSec} 秒`;
-
-    // Mirror preview
-    const shouldMirrorPreview = state.facingMode === "user" && state.mirrorPreview;
+    // Mirror preview matches output mirror setting for front camera
+    const shouldMirrorPreview = state.facingMode === "user" && state.mirrorOutput;
     el.video.classList.toggle("mirrored", shouldMirrorPreview);
-    el.mirrorToggleBtn.textContent = shouldMirrorPreview ? "🪞 鏡像開" : "🪞 鏡像關";
 
     // Overlay preview
     const overlay = getSelectedOverlay();
@@ -204,6 +236,15 @@
       el.overlayPreview.removeAttribute("src");
       el.overlayPreview.classList.add("hidden");
     }
+  }
+
+  function setScreenMode(mode) {
+    state.mode = mode;
+    const isBooth = mode === "booth";
+    document.body.classList.toggle("mode-booth", isBooth);
+    document.body.classList.toggle("mode-setup", !isBooth);
+    el.boothScreen.setAttribute("aria-hidden", String(!isBooth));
+    el.setupScreen.setAttribute("aria-hidden", String(isBooth));
   }
 
   function renderOverlayStrip() {
@@ -220,6 +261,7 @@
       chip.className = "overlay-chip" + (item.id === state.selectedOverlayId ? " active" : "");
       chip.onclick = () => {
         state.selectedOverlayId = item.id;
+        saveSettingsToStorage();
         renderOverlayStrip();
         syncUI();
       };
@@ -255,6 +297,7 @@
           if (state.selectedOverlayId === item.id) {
             state.selectedOverlayId = "none";
           }
+          saveSettingsToStorage();
           renderOverlayStrip();
           syncUI();
           showToast("已移除自訂圖案");
@@ -265,7 +308,6 @@
       el.overlayStrip.appendChild(chip);
     });
 
-    // Add custom overlay upload chip
     const addChip = document.createElement("button");
     addChip.type = "button";
     addChip.className = "overlay-chip";
@@ -277,7 +319,6 @@
     el.overlayStrip.appendChild(addChip);
   }
 
-  // Handle custom overlay file upload
   el.customOverlayInput.addEventListener("change", (ev) => {
     const file = ev.target.files?.[0];
     ev.target.value = "";
@@ -300,14 +341,14 @@
         showToast("瀏覽器儲存空間不足，圖案僅於本次開啟有效");
       }
       state.selectedOverlayId = id;
+      saveSettingsToStorage();
       renderOverlayStrip();
       syncUI();
-      showToast(`已套用「${name}」`);
+      showToast(`已選擇「${name}」`);
     };
     reader.readAsDataURL(file);
   });
 
-  // Camera initialization (iPadOS Safari friendly)
   async function startCamera() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       el.cameraPlaceholder.classList.remove("hidden");
@@ -353,7 +394,6 @@
     }
   }
 
-  // Output resolution matching selected ratio
   function getOutputSize() {
     switch (state.ratio) {
       case "3:4": return { w: 1200, h: 1600 };
@@ -453,7 +493,6 @@
           const dy = (outH - dh) / 2;
           ctx.drawImage(img, dx, dy, dw, dh);
         } else {
-          // cover (center)
           const crop = computeCoverCrop(iw, ih, outW, outH, "center", false);
           ctx.drawImage(img, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, outW, outH);
         }
@@ -472,6 +511,32 @@
     el.flashOverlay.classList.add("flash");
   }
 
+  function setReviewModalState(mode, errorMessage = "") {
+    if (mode === "uploading") {
+      el.reviewModalTitle.textContent = "☁️ 正在上載相片...";
+      el.uploadStatusBox.classList.add("active");
+      el.uploadStatusText.textContent = "正在儲存至 Google 相簿資料夾並生成 QR Code，請稍候...";
+      el.reviewModalActions.style.display = "none";
+      el.closeReviewBtn.style.visibility = "hidden";
+    } else if (mode === "error") {
+      el.reviewModalTitle.textContent = "⚠️ 上載未成功";
+      el.uploadStatusBox.classList.remove("active");
+      el.reviewModalActions.style.display = "flex";
+      el.closeReviewBtn.style.visibility = "visible";
+      el.uploadQrBtn.textContent = "🔄 重試上載";
+      el.retakeBtn.textContent = "📸 放棄並繼續拍照";
+      if (errorMessage) showToast(errorMessage);
+    } else {
+      el.reviewModalTitle.textContent = "✨ 相片預覽";
+      el.uploadStatusBox.classList.remove("active");
+      el.reviewModalActions.style.display = "flex";
+      el.closeReviewBtn.style.visibility = "visible";
+      el.uploadQrBtn.textContent = "☁️ 上載並生成 QR Code";
+      el.retakeBtn.textContent = "↩️ 重拍";
+    }
+    el.reviewModal.classList.add("open");
+  }
+
   async function runShutterSequence() {
     if (state.isCountingDown || state.isUploading) return;
     if (!state.stream) {
@@ -486,7 +551,6 @@
       el.countdownOverlay.classList.add("active");
       for (let sec = state.countdownSec; sec >= 1; sec--) {
         el.countdownNumber.textContent = String(sec);
-        // Re-trigger animation
         el.countdownNumber.style.animation = "none";
         void el.countdownNumber.offsetWidth;
         el.countdownNumber.style.animation = "";
@@ -508,13 +572,16 @@
     el.capturedImagePreview.src = dataUrl;
 
     if (state.autoUpload && state.gasWebAppUrl) {
+      setReviewModalState("uploading");
       await uploadCurrentPhoto();
     } else {
-      el.reviewModal.classList.add("open");
+      setReviewModalState("manual");
+      if (state.autoUpload && !state.gasWebAppUrl) {
+        showToast("尚未填入 Google Apps Script 網址，已改為本機預覽");
+      }
     }
   }
 
-  // Load QRCode library lazily with dual-CDN fallback
   let qrLibPromise = null;
   function ensureQrLibrary() {
     if (window.QRCode) return Promise.resolve(true);
@@ -554,7 +621,6 @@
     if (state.qrLinkMode === "drive_view" && uploadResult.viewUrl) {
       return uploadResult.viewUrl;
     }
-    // Default: dedicated mobile-friendly download.html hosted on same GitHub Pages site
     const base = new URL("download.html", window.location.href);
     base.searchParams.set("id", fileId);
     if (state.appTitle) {
@@ -563,7 +629,8 @@
     return base.toString();
   }
 
-  async function showQrModal(targetUrl) {
+  async function showQrModal(targetUrl, photoThumbUrl) {
+    el.qrPhotoThumb.src = photoThumbUrl || state.lastDataUrl;
     el.qrUrlInput.value = targetUrl;
     el.openQrUrlLink.href = targetUrl;
     el.qrContainer.innerHTML = `<span style="color:#334155;">正在生成 QR Code...</span>`;
@@ -574,19 +641,18 @@
     if (loaded && window.QRCode) {
       new window.QRCode(el.qrContainer, {
         text: targetUrl,
-        width: 240,
-        height: 240,
+        width: 220,
+        height: 220,
         colorDark: "#0f172a",
         colorLight: "#ffffff",
         correctLevel: window.QRCode.CorrectLevel.M
       });
     } else {
-      // Fallback QR image API if CDN scripts were blocked
       const img = document.createElement("img");
-      img.width = 240;
-      img.height = 240;
+      img.width = 220;
+      img.height = 220;
       img.alt = "下載 QR Code";
-      img.src = `https://quickchart.io/qr?size=240&margin=2&text=${encodeURIComponent(targetUrl)}`;
+      img.src = `https://quickchart.io/qr?size=220&margin=2&text=${encodeURIComponent(targetUrl)}`;
       el.qrContainer.appendChild(img);
     }
   }
@@ -596,15 +662,13 @@
 
     const url = (state.gasWebAppUrl || "").trim();
     if (!url) {
-      showToast("請先於「設定」填入 Google Apps Script 網址");
-      openSettingsModal();
+      setReviewModalState("manual");
+      showToast("請先在設定頁填入 Google Apps Script 網址");
       return;
     }
 
     state.isUploading = true;
-    const origHtml = el.uploadQrBtn.innerHTML;
-    el.uploadQrBtn.disabled = true;
-    el.uploadQrBtn.innerHTML = `<span class="spinner"></span> 正在上載...`;
+    setReviewModalState("uploading");
 
     const now = new Date();
     const pad = (n) => String(n).padStart(2, "0");
@@ -613,7 +677,6 @@
     try {
       const response = await fetch(url, {
         method: "POST",
-        // Use text/plain to bypass CORS preflight on Google Apps Script Web Apps
         headers: { "Content-Type": "text/plain;charset=utf-8" },
         body: JSON.stringify({
           image: state.lastDataUrl,
@@ -645,15 +708,12 @@
       if (state.sessionHistory.length > 30) state.sessionHistory.pop();
 
       el.reviewModal.classList.remove("open");
-      showToast("上載成功！");
-      await showQrModal(shareUrl);
+      await showQrModal(shareUrl, state.lastDataUrl);
     } catch (err) {
       console.error("Upload failed:", err);
-      alert("上載失敗：" + err.message + "\n\n你仍可點擊「本機儲存」先保存相片。");
+      setReviewModalState("error", "上載失敗：" + err.message);
     } finally {
       state.isUploading = false;
-      el.uploadQrBtn.disabled = false;
-      el.uploadQrBtn.innerHTML = origHtml;
     }
   }
 
@@ -666,17 +726,6 @@
     a.click();
     a.remove();
     showToast("已儲存相片至裝置");
-  }
-
-  function openSettingsModal() {
-    el.settingTitle.value = state.appTitle;
-    el.settingGasUrl.value = state.gasWebAppUrl;
-    el.settingSecret.value = state.uploadSecret;
-    el.settingOverlayFit.value = state.overlayFit;
-    el.settingQrMode.value = state.qrLinkMode;
-    el.settingAutoUpload.checked = state.autoUpload;
-    el.settingMirrorOutput.checked = state.mirrorOutput;
-    el.settingsModal.classList.add("open");
   }
 
   function renderHistory() {
@@ -697,49 +746,87 @@
       `;
       card.onclick = () => {
         el.historyModal.classList.remove("open");
-        showQrModal(item.shareUrl);
+        showQrModal(item.shareUrl, item.thumb);
       };
       el.historyGrid.appendChild(card);
     });
   }
 
+  async function enterBoothMode() {
+    readSetupFormIntoState();
+    saveSettingsToStorage();
+    syncUI();
+    setScreenMode("booth");
+
+    try {
+      if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+        await document.documentElement.requestFullscreen();
+      }
+    } catch (_) {
+      // Ignore fullscreen denial
+    }
+
+    await startCamera();
+  }
+
+  async function returnToSetupMode() {
+    stopCamera();
+    try {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        await document.exitFullscreen();
+      }
+    } catch (_) {
+      // Ignore
+    }
+    populateSetupForm();
+    renderOverlayStrip();
+    syncUI();
+    setScreenMode("setup");
+  }
+
   // Event listeners
+  el.enterBoothBtn.addEventListener("click", enterBoothMode);
+  el.backToSetupBtn.addEventListener("click", returnToSetupMode);
   el.startCameraBtn.addEventListener("click", startCamera);
   el.shutterBtn.addEventListener("click", runShutterSequence);
 
-  el.timerToggleBtn.addEventListener("click", () => {
-    const order = [0, 3, 5];
-    state.countdownSec = order[(order.indexOf(state.countdownSec) + 1) % order.length];
-    saveSettingsToStorage();
-    syncUI();
+  [
+    el.settingTitle,
+    el.settingGasUrl,
+    el.settingSecret,
+    el.settingOverlayFit,
+    el.settingRatio,
+    el.settingFacingMode,
+    el.settingCountdown,
+    el.settingQrMode,
+    el.settingAutoUpload,
+    el.settingMirrorOutput
+  ].forEach((input) => {
+    input.addEventListener("change", () => {
+      readSetupFormIntoState();
+      saveSettingsToStorage();
+      syncUI();
+    });
   });
 
-  el.ratioToggleBtn.addEventListener("click", () => {
-    const order = ["4:3", "3:4", "1:1", "16:9"];
-    state.ratio = order[(order.indexOf(state.ratio) + 1) % order.length];
-    saveSettingsToStorage();
-    syncUI();
+  el.resetSettingsBtn.addEventListener("click", () => {
+    if (!confirm("確定要重設設定並恢復預設值嗎？")) return;
+    localStorage.removeItem(STORAGE_KEY_SETTINGS);
+    window.location.reload();
   });
 
-  el.mirrorToggleBtn.addEventListener("click", () => {
-    state.mirrorPreview = !state.mirrorPreview;
-    syncUI();
-  });
-
-  el.cameraSwitchBtn.addEventListener("click", () => {
-    state.facingMode = state.facingMode === "user" ? "environment" : "user";
-    startCamera();
-  });
-
-  // Review modal buttons
+  // Review / error modal buttons
   el.closeReviewBtn.addEventListener("click", () => el.reviewModal.classList.remove("open"));
   el.retakeBtn.addEventListener("click", () => el.reviewModal.classList.remove("open"));
   el.localSaveBtn.addEventListener("click", downloadLocally);
   el.uploadQrBtn.addEventListener("click", uploadCurrentPhoto);
 
-  // QR modal buttons
-  el.closeQrBtn.addEventListener("click", () => el.qrModal.classList.remove("open"));
-  el.doneNextBtn.addEventListener("click", () => el.qrModal.classList.remove("open"));
+  // QR modal buttons -> Next guest continues with one tap
+  function closeQrAndContinue() {
+    el.qrModal.classList.remove("open");
+  }
+  el.closeQrBtn.addEventListener("click", closeQrAndContinue);
+  el.doneNextBtn.addEventListener("click", closeQrAndContinue);
   el.copyQrUrlBtn.addEventListener("click", async () => {
     try {
       await navigator.clipboard.writeText(el.qrUrlInput.value);
@@ -752,38 +839,18 @@
   });
 
   // History modal
-  el.historyBtn.addEventListener("click", () => {
+  function openHistory() {
     renderHistory();
     el.historyModal.classList.add("open");
-  });
+  }
+  el.setupHistoryBtn.addEventListener("click", openHistory);
+  el.boothHistoryBtn.addEventListener("click", openHistory);
   el.closeHistoryBtn.addEventListener("click", () => el.historyModal.classList.remove("open"));
 
-  // Settings modal
-  el.settingsBtn.addEventListener("click", openSettingsModal);
-  el.closeSettingsBtn.addEventListener("click", () => el.settingsModal.classList.remove("open"));
-  el.saveSettingsBtn.addEventListener("click", () => {
-    state.appTitle = el.settingTitle.value.trim() || "校園活動相片亭 Photo Booth";
-    state.gasWebAppUrl = el.settingGasUrl.value.trim();
-    state.uploadSecret = el.settingSecret.value;
-    state.overlayFit = el.settingOverlayFit.value;
-    state.qrLinkMode = el.settingQrMode.value;
-    state.autoUpload = el.settingAutoUpload.checked;
-    state.mirrorOutput = el.settingMirrorOutput.checked;
-    saveSettingsToStorage();
-    syncUI();
-    el.settingsModal.classList.remove("open");
-    showToast("設定已儲存");
-  });
-
-  el.resetSettingsBtn.addEventListener("click", () => {
-    if (!confirm("確定要重設本機儲存的設定並恢復預設值嗎？")) return;
-    localStorage.removeItem(STORAGE_KEY_SETTINGS);
-    window.location.reload();
-  });
-
-  // Init
+  // Init -> Always start at Step 1 (Setting Screen)
   loadPersistedState();
+  populateSetupForm();
   renderOverlayStrip();
   syncUI();
-  startCamera();
+  setScreenMode("setup");
 })();
